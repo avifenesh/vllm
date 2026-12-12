@@ -569,14 +569,10 @@ class Qwen4ExpModel(nn.Module):
             self.hyper_connection_mixer = None
 
         spec_config = vllm_config.speculative_config
-        # MTP HC multi-stream outputs: when speculative method=="mtp" and the
-        # model uses HC with hc_count>1, retain the pre-final-mixer multi-stream
-        # hidden state [T, hc_count*H] so the MTP drafter can feed a real
-        # multi-stream backbone hidden on its first step (scheme A). Derived
-        # purely from config (NOT node identity) so P/D nodes stay consistent.
+        # Both drafters need all HC streams before the final mixer.
         needs_mtp_hidden = (
             spec_config is not None
-            and getattr(spec_config, "method", None) == "mtp"
+            and spec_config.method in ("mtp", "tether")
             and get_pp_group().is_last_rank
         )
         if needs_mtp_hidden:

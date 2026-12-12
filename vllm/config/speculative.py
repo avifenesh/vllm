@@ -112,6 +112,7 @@ EagleModelTypes = Literal[
 ]
 SpeculativeMethod = Literal[
     "ngram",
+    "tether",
     "draft_model",
     "dfly",
     "suffix",

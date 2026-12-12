@@ -4,6 +4,31 @@ This document shows how to use [Speculative Decoding](https://arxiv.org/pdf/2302
 
 To train your own draft models for optimized speculative decoding, see [vllm-project/speculators](speculators.md) for seamless training and integration with vLLM.
 
+## Qwen4 Tether
+
+[Tether](https://huggingface.co/Avifenesh/Qwen4-35B-A3B-Tether) proposes a chain
+from Qwen4's accepted residual, attention pages and recurrent state. The target
+verifies every proposal. Tether allocates no separate draft KV cache. The draft
+weights, saved state and working buffers still consume memory.
+
+Use one NVIDIA GPU and a Qwen4-35B-A3B target. Tether calls the target's
+vocabulary projection so the NVFP4 checkpoint can keep its packed output head.
+Download the v4 draft weights and configuration to a local directory.
+
+```bash
+hf download Avifenesh/Qwen4-35B-A3B-Tether config.json model.safetensors \
+  --revision c394ae253056d411d9d504c40720f21747ad2074 --local-dir ./tether
+vllm serve local-inference-lab/Qwen4-35B-A3B-NVFP4 \
+  --revision 79ff2f57e1debb9133b79db88fccacb63019268c \
+  --language-model-only --enforce-eager --max-model-len 12288 --max-num-seqs 4 \
+  --kv-cache-dtype fp8 --attention-config.indexer_kv_dtype fp8 \
+  --speculative-config '{"method":"tether","model":"./tether","num_speculative_tokens":4}'
+```
+
+Model Runner V2 supports one through seven Tether proposals per step.
+The example uses four. Inspect the speculative decoding metrics to check
+acceptance. A fixed seed does not establish token identity across execution paths.
+
 ## vLLM Speculation Methods
 
 vLLM supports a variety of methods of speculative decoding. Model-based methods such as EAGLE, MTP and draft models provide the best latency reduction, while simpler methods such as n-gram and suffix decoding provide modest speedups without increasing workload during peak traffic.
